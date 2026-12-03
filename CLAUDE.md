@@ -47,3 +47,33 @@ rouvrent pas sans discussion.
   `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, la cible Windows ci-dessus si l'agent ou
   l'assistant ont changé, et dans `web/` : `pnpm check` et `pnpm build`.
+
+## Pratiques
+
+- Livraison : branche dédiée depuis `develop`, PR vers `develop`
+  (`gh pr create --repo Dwoinn/Cotutelle --base develop`), jamais de commit
+  direct sur `main`. Le tag `v*` est posé par l'utilisateur après fusion.
+- Les paquets et l'image du serveur sortent uniquement de `release.yml`
+  (binaires construits en Docker contre une glibc ancienne) : un binaire
+  compilé sur le poste de développement ne tourne pas sur les machines
+  cibles. Une annulation des jobs d'aperçu macOS (faute de runners) marque
+  l'exécution en échec sans empêcher la publication.
+- Windows : les tests `#[cfg(windows)]` ne tournent qu'en CI (job `windows`
+  de `ci.yml`) ou sur la VM d'essai. Binaires d'essai dans `build/windows/`
+  (ignoré). Sur la VM, le service ne peut pas s'exécuter depuis un partage
+  réseau (copier dans `C:\Cotutelle\`) et `nslookup` contourne la NRPT :
+  tester avec `Resolve-DnsName`.
+- Assistant de session sans agent réel : un faux agent (petit script
+  Python) sert une socket Unix courte sous `$XDG_RUNTIME_DIR` (AF_UNIX limite
+  le chemin à 108 octets) et pousse `state` / `notice` en JSON, puis
+  `target/debug/cotutelle-session --socket … --icon-dir <dossier avec
+  cotutelle.svg>`. Menu de l'icône par D-Bus (`com.canonical.dbusmenu`
+  `Event … clicked`), champs et boutons par AT-SPI (application
+  « Cotutelle »). Sous Wayland, pas de xdotool : `wtype` et `grim`.
+- Aperçu web : configuration `cotutelle` de `.claude/launch.json` (port
+  8087, sert `web/build`). Mettre l'onglet au premier plan (`tabs_select`)
+  avant de mesurer ou capturer, sinon les animations restent figées. Pour
+  des données récentes, lancer une seconde instance avec un `--data-dir`
+  neuf (copier `data/dev/blocklists`) puis `scripts/dev-seed.sh <url>
+  <dir>`. Sauvegarder `data/dev` avant d'y appliquer une migration.
+  `scripts/screenshots.mjs` régénère les captures du README.
